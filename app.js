@@ -1,6 +1,7 @@
 const State = {
     currentPage: 'home',
     language: 'en',
+    currentUser: null,
     user: {
         tokens: 0
     },
@@ -431,15 +432,16 @@ const Pages = {
             <h2 style="margin-bottom: 24px;">User Profile</h2>
             <div class="card" style="max-width: 600px; margin: 0 auto; text-align: center;">
                 <div style="font-size: 4rem; margin-bottom: 16px;">👤</div>
-                <h3 style="margin-bottom: 8px;">Welcome, Eco-Warrior!</h3>
+                <h3 style="margin-bottom: 8px;">Welcome, ${State.currentUser ? State.currentUser.username : 'Eco-Warrior'}!</h3>
                 <p style="color: var(--text-muted); margin-bottom: 24px;">Thank you for contributing to a greener planet.</p>
                 
                 <div style="background: rgba(16, 185, 129, 0.1); padding: 24px; border-radius: 12px; margin-bottom: 24px; border: 2px solid var(--primary);">
                     <p style="font-size: 1.25rem; font-weight: 600;">Total Tokens Earned</p>
-                    <p style="font-size: 3rem; font-weight: 700; color: var(--primary);">🪙 ${State.user ? State.user.tokens : 0}</p>
+                    <p style="font-size: 3rem; font-weight: 700; color: var(--primary);">🪙 ${State.currentUser ? State.currentUser.tokens : 0}</p>
                 </div>
                 
-                <button class="btn btn-secondary" id="reset-session-btn" style="width: 100%;">Reset Session Tokens</button>
+                <button class="btn btn-secondary" id="reset-session-btn" style="width: 100%; margin-bottom: 12px;">Reset Session Tokens</button>
+                <button class="btn btn-primary" onclick="app.logout()" style="width: 100%; background: #ef4444; border-color: #ef4444;">Log Out</button>
             </div>
         </div>
     `,
@@ -459,12 +461,36 @@ const Pages = {
                 <div class="card" style="text-align: center; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div style="font-size: 4rem; margin-bottom: 16px;">👨‍💻</div>
-                        <h3 style="margin-bottom: 8px;">AANURAG HORE</h3>
+                        <h3 style="margin-bottom: 8px;">ANURAAG HORE</h3>
                         <p style="color: var(--primary); font-weight: 600; margin-bottom: 8px;">Kalyani Government Engineering College</p>
                         <p style="color: var(--text-muted); margin-bottom: 16px;">2nd year EE, 2024-28 Batch</p>
                     </div>
                     <a href="https://www.linkedin.com/in/anuraag-hore-ee24032/?lipi=urn%3Ali%3Apage%3Ad_flagship3_profile_view_base_contact_details%3BFlw3TNEZSbyPzk6vHfFp2g%3D%3D" target="_blank" class="btn btn-primary" style="text-decoration: none;">Connect on LinkedIn</a>
                 </div>
+            </div>
+        </div>
+    `,
+    login: () => `
+        <div class="page" style="display: flex; justify-content: center; align-items: center; min-height: 80vh;">
+            <div class="card" style="width: 100%; max-width: 400px; padding: 32px;">
+                <h2 style="text-align: center; margin-bottom: 24px;">Waste2Value</h2>
+                <div class="comparison-toggle" style="margin-bottom: 24px;">
+                    <button class="toggle-btn active" id="tab-login" onclick="app.toggleAuthTab('login')">Log In</button>
+                    <button class="toggle-btn" id="tab-signup" onclick="app.toggleAuthTab('signup')">Sign Up</button>
+                </div>
+                
+                <form id="auth-form" onsubmit="event.preventDefault(); app.handleAuth();">
+                    <input type="hidden" id="auth-mode" value="login">
+                    <div style="margin-bottom: 16px;">
+                        <label style="display: block; margin-bottom: 8px; color: var(--text-muted);">Username</label>
+                        <input type="text" id="auth-username" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: white;">
+                    </div>
+                    <div style="margin-bottom: 24px;">
+                        <label style="display: block; margin-bottom: 8px; color: var(--text-muted);">Password</label>
+                        <input type="password" id="auth-password" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: white;">
+                    </div>
+                    <button type="submit" id="auth-submit-btn" class="btn btn-primary" style="width: 100%;">Log In</button>
+                </form>
             </div>
         </div>
     `
@@ -473,9 +499,25 @@ const Pages = {
 // Application Controller
 const app = {
     async init() {
+        const savedUser = localStorage.getItem('currentUser');
+        if (savedUser) {
+            State.currentUser = JSON.parse(savedUser);
+            document.getElementById('main-nav').style.display = 'flex';
+            document.getElementById('ai-chat-btn').style.display = 'flex';
+        } else {
+            document.getElementById('main-nav').style.display = 'none';
+            document.getElementById('ai-chat-btn').style.display = 'none';
+        }
+
         this.bindEvents();
         await this.syncData();
-        this.navigate('home');
+        
+        if (State.currentUser) {
+            this.navigate('home');
+        } else {
+            this.navigate('login');
+        }
+        
         this.setupAI();
         
         // Start live sync interval
@@ -489,16 +531,19 @@ const app = {
 
     async syncData() {
         try {
-            const res = await fetch(`${API_BASE}/stats`);
+            const url = State.currentUser ? `${API_BASE}/stats?username=${State.currentUser.username}` : `${API_BASE}/stats`;
+            const res = await fetch(url);
             const data = await res.json();
             State.stats = data.stats;
-            if (data.user) State.user = data.user;
+            if (data.user && State.currentUser) {
+                State.currentUser.tokens = data.user.tokens;
+            }
             
             const reqRes = await fetch(`${API_BASE}/requests`);
             State.requests = await reqRes.json();
             
             // If on home or roles page, update dynamic parts
-            if (State.currentPage === 'home' || State.currentPage === 'roles') {
+            if (State.currentPage === 'home' || State.currentPage === 'roles' || State.currentPage === 'profile') {
                 this.updateDynamicContent();
             }
         } catch (e) {
@@ -599,10 +644,16 @@ const app = {
                 btn.disabled = true;
                 btn.innerHTML = `<div class="loader" style="width: 16px; height: 16px; border-width: 2px; display: inline-block;"></div> Resetting...`;
                 try {
-                    const res = await fetch(`${API_BASE}/user/reset`, { method: 'POST' });
+                    const payload = {};
+                    if(State.currentUser) payload.username = State.currentUser.username;
+                    const res = await fetch(`${API_BASE}/user/reset`, { 
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
                     const data = await res.json();
                     if (data.success) {
-                        State.user = data.user;
+                        if(State.currentUser) State.currentUser.tokens = 0;
                         this.navigate('profile');
                         this.showToast("Session tokens reset to 0.");
                     }
@@ -613,6 +664,60 @@ const app = {
                 }
             });
         }
+    },
+
+    toggleAuthTab(mode) {
+        document.getElementById('auth-mode').value = mode;
+        document.getElementById('tab-login').className = mode === 'login' ? 'toggle-btn active' : 'toggle-btn';
+        document.getElementById('tab-signup').className = mode === 'signup' ? 'toggle-btn active' : 'toggle-btn';
+        document.getElementById('auth-submit-btn').innerText = mode === 'login' ? 'Log In' : 'Sign Up';
+    },
+
+    async handleAuth() {
+        const mode = document.getElementById('auth-mode').value;
+        const username = document.getElementById('auth-username').value.trim();
+        const password = document.getElementById('auth-password').value.trim();
+        const btn = document.getElementById('auth-submit-btn');
+        
+        if(!username || !password) return;
+        
+        btn.disabled = true;
+        const ogText = btn.innerText;
+        btn.innerText = "Processing...";
+        
+        try {
+            const res = await fetch(`${API_BASE}/auth/${mode}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            
+            if(data.success) {
+                State.currentUser = data.user;
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                document.getElementById('main-nav').style.display = 'flex';
+                document.getElementById('ai-chat-btn').style.display = 'flex';
+                this.navigate('home');
+                this.showToast("Welcome, " + username + "!");
+            } else {
+                this.showToast(data.error || "Authentication failed");
+            }
+        } catch(e) {
+            this.showToast("Server error. Try again.");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = ogText;
+        }
+    },
+
+    logout() {
+        State.currentUser = null;
+        localStorage.removeItem('currentUser');
+        document.getElementById('main-nav').style.display = 'none';
+        document.getElementById('ai-chat-btn').style.display = 'none';
+        this.navigate('login');
+        this.showToast("Logged out successfully");
     },
 
     setLanguage(lang) {
@@ -703,13 +808,19 @@ const app = {
             if (role === 'request') {
                 const typeSelect = document.getElementById('waste-type-select');
                 const type = typeSelect ? typeSelect.value : 'Mix';
+                const payload = { type: type };
+                if (State.currentUser) payload.username = State.currentUser.username;
+
                 const reqRes = await fetch(`${API_BASE}/requests`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ type: type })
+                    body: JSON.stringify(payload)
                 });
                 const reqData = await reqRes.json();
                 this.showToast(`Request logged! Earned ${reqData.tokensEarned || 5} tokens.`);
+                if (State.currentUser) {
+                    State.currentUser.tokens += (reqData.tokensEarned || 5);
+                }
             } else if (role === 'collect') {
                 const pending = State.requests.find(r => r.status === 'requested');
                 if (pending) {

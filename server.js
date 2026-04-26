@@ -13,7 +13,7 @@ const db = low(adapter);
 
 // Initial database state
 db.defaults({ 
-    user: { tokens: 0 },
+    users: [],
     requests: [], 
     simulations: [], 
     stats: { 
@@ -26,6 +26,24 @@ db.defaults({
 app.use(cors());
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname))); // Serve frontend files
+
+// API: Auth
+app.post('/api/auth/signup', (req, res) => {
+    const { username, password } = req.body;
+    if (!username || !password) return res.status(400).json({ error: "Username and password required" });
+    const existing = db.get('users').find({ username }).value();
+    if (existing) return res.status(400).json({ error: "Username already exists" });
+    const newUser = { id: Date.now(), username, password, tokens: 0 };
+    db.get('users').push(newUser).write();
+    res.status(201).json({ success: true, user: { username, tokens: 0 } });
+});
+
+app.post('/api/auth/login', (req, res) => {
+    const { username, password } = req.body;
+    const user = db.get('users').find({ username, password }).value();
+    if (!user) return res.status(401).json({ error: "Invalid credentials" });
+    res.json({ success: true, user: { username: user.username, tokens: user.tokens } });
+});
 
 // API: Analysis
 app.post('/api/analyze', (req, res) => {
@@ -73,6 +91,7 @@ app.get('/api/requests', (req, res) => {
 
 app.post('/api/requests', (req, res) => {
     const type = req.body.type || 'Mix';
+    const username = req.body.username;
     const newRequest = {
         id: Date.now(),
         type: type,
@@ -89,8 +108,13 @@ app.post('/api/requests', (req, res) => {
     else if (type === 'Metal') tokensEarned = 30;
     else if (type === 'E-waste') tokensEarned = 50;
 
-    const currentUser = db.get('user').value() || { tokens: 0 };
-    db.get('user').assign({ tokens: (currentUser.tokens || 0) + tokensEarned }).write();
+    if (username) {
+        const userNode = db.get('users').find({ username });
+        const user = userNode.value();
+        if (user) {
+            userNode.assign({ tokens: (user.tokens || 0) + tokensEarned }).write();
+        }
+    }
 
     res.status(201).json({ request: newRequest, tokensEarned });
 });
@@ -159,14 +183,26 @@ app.post('/api/chat', async (req, res) => {
 
 // API: Reset User Tokens
 app.post('/api/user/reset', (req, res) => {
-    db.get('user').assign({ tokens: 0 }).write();
-    res.json({ success: true, user: db.get('user').value() });
+    const { username } = req.body;
+    if (!username) return res.status(400).json({ error: "Username required" });
+    const userNode = db.get('users').find({ username });
+    if (userNode.value()) {
+        userNode.assign({ tokens: 0 }).write();
+        res.json({ success: true, user: { username, tokens: 0 } });
+    } else {
+        res.status(404).json({ error: "User not found" });
+    }
 });
 
 app.get('/api/stats', (req, res) => {
+    const { username } = req.query;
     const stats = db.get('stats').value();
     const simulations = db.get('simulations').takeRight(10).value();
-    const user = db.get('user').value() || { tokens: 0 };
+    let user = null;
+    if (username) {
+        const found = db.get('users').find({ username }).value();
+        if (found) user = { username: found.username, tokens: found.tokens };
+    }
     res.json({ stats, simulations, user });
 });
 
