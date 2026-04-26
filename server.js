@@ -11,6 +11,7 @@ const db = low(adapter);
 
 // Initial database state
 db.defaults({ 
+    user: { tokens: 0 },
     requests: [], 
     simulations: [], 
     stats: { 
@@ -24,6 +25,44 @@ app.use(cors());
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname))); // Serve frontend files
 
+// API: Analysis
+app.post('/api/analyze', (req, res) => {
+    const { text } = req.body;
+    const desc = text.toLowerCase();
+    
+    let type = 'Mixed Waste';
+    let energyPotential = 'Low (1.2 kWh/kg)';
+    let path = 'Landfill Disposal';
+    let color = '#64748b';
+
+    if (desc.match(/food|apple|banana|peel|vegetable|bread|organic|leaves|grass|wood/)) {
+        type = 'Organic Waste';
+        energyPotential = 'High (3.5 kWh/kg)';
+        path = 'Biogas Digestion';
+        color = '#10b981';
+    } else if (desc.match(/bottle|plastic|cup|bag|pet|polythene|pvc/)) {
+        type = 'Plastic Waste';
+        energyPotential = 'Medium (2.8 kWh/kg)';
+        path = 'Pyrolysis / Recycling';
+        color = '#3b82f6';
+    } else if (desc.match(/can|tin|iron|steel|metal|copper|aluminum|wire/)) {
+        type = 'Metal Scrap';
+        energyPotential = 'Low (0.5 kWh/kg)';
+        path = 'Magnetic Separation / Smelting';
+        color = '#f59e0b';
+    } else if (desc.match(/phone|laptop|battery|circuit|charger|electronic|screen|tv|monitor/)) {
+        type = 'E-Waste';
+        energyPotential = 'Medium (2.1 kWh/kg)';
+        path = 'Precious Metal Recovery';
+        color = '#6366f1';
+    }
+
+    // Simulate AI delay
+    setTimeout(() => {
+        res.json({ type, energyPotential, path, color });
+    }, 1500);
+});
+
 // API: Requests
 app.get('/api/requests', (req, res) => {
     const requests = db.get('requests').value();
@@ -31,15 +70,27 @@ app.get('/api/requests', (req, res) => {
 });
 
 app.post('/api/requests', (req, res) => {
+    const type = req.body.type || 'Mix';
     const newRequest = {
         id: Date.now(),
-        type: req.body.type || 'General',
+        type: type,
         status: 'requested',
         timestamp: new Date().toISOString(),
         location: 'Sector ' + (Math.floor(Math.random() * 10) + 1)
     };
     db.get('requests').push(newRequest).write();
-    res.status(201).json(newRequest);
+
+    // Calculate tokens based on type
+    let tokensEarned = 5; // default for Mix
+    if (type === 'Organic') tokensEarned = 10;
+    else if (type === 'Plastic') tokensEarned = 20;
+    else if (type === 'Metal') tokensEarned = 30;
+    else if (type === 'E-waste') tokensEarned = 50;
+
+    const currentUser = db.get('user').value() || { tokens: 0 };
+    db.get('user').assign({ tokens: (currentUser.tokens || 0) + tokensEarned }).write();
+
+    res.status(201).json({ request: newRequest, tokensEarned });
 });
 
 app.patch('/api/requests/:id', (req, res) => {
@@ -78,7 +129,8 @@ app.post('/api/simulation', (req, res) => {
 app.get('/api/stats', (req, res) => {
     const stats = db.get('stats').value();
     const simulations = db.get('simulations').takeRight(10).value();
-    res.json({ stats, simulations });
+    const user = db.get('user').value() || { tokens: 0 };
+    res.json({ stats, simulations, user });
 });
 
 // Start Server

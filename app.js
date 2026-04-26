@@ -1,7 +1,9 @@
-// State Management
 const State = {
     currentPage: 'home',
     language: 'en',
+    user: {
+        tokens: 0
+    },
     stats: {
         totalWaste: 1284,
         totalEnergy: 450,
@@ -13,6 +15,16 @@ const State = {
         step: 0,
         wasteAmount: 0,
         energyGenerated: 0
+    },
+    education: {
+        selectedJourney: 'organic',
+        pollutionMode: 'proper',
+        calcValue: 1,
+        quiz: {
+            current: 0,
+            score: 0,
+            completed: false
+        }
     }
 };
 
@@ -196,6 +208,15 @@ const Pages = {
                 <div class="card">
                     <h3 style="margin-bottom: 16px;">🏠 Home Owner</h3>
                     <p style="margin-bottom: 20px; color: var(--text-muted);">Request a pickup for your segregated waste.</p>
+                    <div style="margin-bottom: 16px;">
+                        <select id="waste-type-select" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); color: var(--text);">
+                            <option value="Mix">Mixed Waste</option>
+                            <option value="Organic">Organic Waste</option>
+                            <option value="Plastic">Plastic</option>
+                            <option value="Metal">Metal</option>
+                            <option value="E-waste">E-waste</option>
+                        </select>
+                    </div>
                     <button class="btn btn-primary" id="req-btn" style="width: 100%;">
                         <span data-t="request_collection">${Translations[State.language].request_collection}</span>
                     </button>
@@ -281,6 +302,19 @@ const Pages = {
     dashboard: () => `
         <div class="page">
             <h2 style="margin-bottom: 32px;">System Analytics</h2>
+            
+            <div class="card" style="margin-bottom: 32px; background: linear-gradient(135deg, rgba(16,185,129,0.1) 0%, rgba(59,130,246,0.1) 100%); border-left: 4px solid var(--primary);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h3 style="margin-bottom: 8px;">My Reward Tokens</h3>
+                        <p style="color: var(--text-muted); font-size: 0.875rem;">Earned by segregating and requesting proper waste collection.</p>
+                    </div>
+                    <div style="font-size: 3rem; font-weight: 700; color: var(--primary);">
+                        🪙 ${State.user ? State.user.tokens : 0}
+                    </div>
+                </div>
+            </div>
+
             <div class="stats-grid" style="margin-bottom: 32px;">
                 <div class="card">
                     <canvas id="energyChart" height="200"></canvas>
@@ -304,8 +338,85 @@ const Pages = {
             </div>
         </div>
     `,
-    'edu-system': () => Pages['edu-system-template'],
-    'edu-pollution': () => Pages['edu-pollution-template']
+    'edu-system': () => `
+        <div class="page">
+            <header style="text-align: center; margin-bottom: 40px;">
+                <h2 style="font-size: 2.5rem; margin-bottom: 8px;">Waste Journey Simulator</h2>
+                <p style="color: var(--text-muted);">See how different materials are processed into value.</p>
+            </header>
+
+            <div class="journey-selector">
+                <button class="journey-btn ${State.education.selectedJourney === 'organic' ? 'active' : ''}" onclick="app.updateJourney('organic')">Organic</button>
+                <button class="journey-btn ${State.education.selectedJourney === 'plastic' ? 'active' : ''}" onclick="app.updateJourney('plastic')">Plastic</button>
+                <button class="journey-btn ${State.education.selectedJourney === 'metal' ? 'active' : ''}" onclick="app.updateJourney('metal')">Metal</button>
+                <button class="journey-btn ${State.education.selectedJourney === 'e-waste' ? 'active' : ''}" onclick="app.updateJourney('e-waste')">E-waste</button>
+            </div>
+
+            <div class="card" id="journey-card">
+                ${app.renderJourneyFlow()}
+            </div>
+
+            <div class="card" style="margin-top: 40px;">
+                <h3 style="margin-bottom: 24px;">Real Impact Calculator</h3>
+                <div class="calculator-grid">
+                    <div class="calc-input-group">
+                        <label style="display: block; margin-bottom: 12px; font-weight: 600;">Daily Waste Generated (kg)</label>
+                        <input type="number" value="${State.education.calcValue}" min="1" max="100" id="calc-input" 
+                               style="width: 100%; padding: 16px; border-radius: 12px; border: 2px solid var(--border); font-size: 1.5rem; font-weight: 700; text-align: center;">
+                        <input type="range" value="${State.education.calcValue}" min="1" max="100" id="calc-range" 
+                               style="width: 100%; margin-top: 20px;">
+                    </div>
+                    <div class="calc-results" id="calc-results">
+                        ${app.renderCalcResults()}
+                    </div>
+                </div>
+            </div>
+
+            <div class="fact-panel" id="fact-panel">
+                <div class="fact-icon" style="margin-bottom: 16px;">💡 Did You Know?</div>
+                <div class="fact-text" id="rotating-fact">One ton of food waste produces enough biogas to power a home for 15 days.</div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 40px;">
+                <button class="btn btn-primary" onclick="app.navigate('analyze')">Try Real Waste Simulation &rarr;</button>
+            </div>
+        </div>
+    `,
+    'edu-pollution': () => `
+        <div class="page">
+            <header style="text-align: center; margin-bottom: 40px;">
+                <h2 style="font-size: 2.5rem; margin-bottom: 8px;">Nature's Balance</h2>
+                <p style="color: var(--text-muted);">Compare the impacts of our waste management choices.</p>
+            </header>
+
+            <div class="comparison-toggle">
+                <button class="toggle-btn ${State.education.pollutionMode === 'proper' ? 'active' : ''}" onclick="app.togglePollution('proper')">✅ Proper Management</button>
+                <button class="toggle-btn ${State.education.pollutionMode === 'improper' ? 'active' : ''}" onclick="app.togglePollution('improper')">❌ Improper Disposal</button>
+            </div>
+
+            <div class="comparison-grid">
+                <div class="card compare-card ${State.education.pollutionMode === 'proper' ? 'proper' : 'improper'}">
+                    <h3 style="margin-bottom: 12px;">Environmental Impact</h3>
+                    <p id="compare-env">${State.education.pollutionMode === 'proper' ? 
+                        'Reduces landfill volume by 90%, preventing soil contamination and methane leaks.' : 
+                        'Landfills release 50% of the world\'s methane, a greenhouse gas 25x more potent than CO2.'}</p>
+                </div>
+                <div class="card compare-card ${State.education.pollutionMode === 'proper' ? 'proper' : 'improper'}">
+                    <h3 style="margin-bottom: 12px;">Health & Community</h3>
+                    <p id="compare-health">${State.education.pollutionMode === 'proper' ? 
+                        'Cleaner air and water lead to 30% lower respiratory issues in surrounding areas.' : 
+                        'Leachate poisons groundwater, entering the food chain and causing chronic diseases.'}</p>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 40px;">
+                <h3 style="text-align: center; margin-bottom: 24px;">🧠 Sustainability Quiz</h3>
+                <div id="quiz-container" class="quiz-container">
+                    ${app.renderQuiz()}
+                </div>
+            </div>
+        </div>
+    `
 };
 
 // Application Controller
@@ -330,6 +441,7 @@ const app = {
             const res = await fetch(`${API_BASE}/stats`);
             const data = await res.json();
             State.stats = data.stats;
+            if (data.user) State.user = data.user;
             
             const reqRes = await fetch(`${API_BASE}/requests`);
             State.requests = await reqRes.json();
@@ -408,6 +520,27 @@ const app = {
         if (page === 'dashboard') {
             this.initCharts();
         }
+
+        if (page === 'edu-system') {
+            const input = document.getElementById('calc-input');
+            const range = document.getElementById('calc-range');
+            
+            const update = (val) => {
+                State.education.calcValue = val;
+                input.value = val;
+                range.value = val;
+                document.getElementById('calc-results').innerHTML = this.renderCalcResults();
+            };
+
+            input?.addEventListener('input', (e) => update(e.target.value));
+            range?.addEventListener('input', (e) => update(e.target.value));
+            this.initFactRotator();
+        }
+
+        if (page === 'edu-pollution') {
+            // Initialize mode
+            if (!State.education.pollutionMode) State.education.pollutionMode = 'proper';
+        }
     },
 
     setLanguage(lang) {
@@ -439,6 +572,50 @@ const app = {
         setTimeout(() => toast.remove(), 3000);
     },
 
+    async runAnalysis() {
+        const descInput = document.getElementById('waste-desc');
+        const text = descInput.value.trim();
+        if (!text) {
+            this.showToast("Please enter a description first.");
+            return;
+        }
+
+        const btn = document.getElementById('analyze-btn');
+        const originalText = btn.innerText;
+        btn.disabled = true;
+        btn.innerHTML = `<div class="loader" style="width: 20px; height: 20px; border-width: 2px; margin-right: 8px;"></div> Analyzing...`;
+
+        try {
+            const res = await fetch(`${API_BASE}/analyze`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text })
+            });
+            const data = await res.json();
+
+            const resultDiv = document.getElementById('analysis-result');
+            const typeEl = document.getElementById('result-type');
+            const energyEl = document.getElementById('result-energy');
+            const pathEl = document.getElementById('result-path');
+            const card = resultDiv.querySelector('.card');
+
+            typeEl.innerText = data.type;
+            energyEl.innerText = data.energyPotential;
+            pathEl.innerText = data.path;
+            card.style.borderLeftColor = data.color;
+            
+            resultDiv.style.display = 'block';
+            resultDiv.scrollIntoView({ behavior: 'smooth' });
+            this.showToast("Classification Complete!");
+        } catch (e) {
+            console.error(e);
+            this.showToast("Analysis failed. Check server.");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = originalText;
+        }
+    },
+
     async handleRoleAction(role, btn) {
         btn.disabled = true;
         const originalContent = btn.innerHTML;
@@ -446,12 +623,15 @@ const app = {
         
         try {
             if (role === 'request') {
-                await fetch(`${API_BASE}/requests`, {
+                const typeSelect = document.getElementById('waste-type-select');
+                const type = typeSelect ? typeSelect.value : 'Mix';
+                const reqRes = await fetch(`${API_BASE}/requests`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ type: 'Mix' })
+                    body: JSON.stringify({ type: type })
                 });
-                this.showToast("Request logged in backend!");
+                const reqData = await reqRes.json();
+                this.showToast(`Request logged! Earned ${reqData.tokensEarned || 5} tokens.`);
             } else if (role === 'collect') {
                 const pending = State.requests.find(r => r.status === 'requested');
                 if (pending) {
@@ -594,18 +774,162 @@ const app = {
 };
 
 // Static templates for education
-Pages['edu-system-template'] = `
-    <div class="page">
-        <h2>Waste Management Lifecycle</h2>
-        <div class="card">...Interactive Lifecycle Diagrams...</div>
-    </div>
-`;
-Pages['edu-pollution-template'] = `
-    <div class="page">
-        <h2>Environmental Impacts</h2>
-        <div class="card">...Comparison Visuals...</div>
-    </div>
-`;
+Pages['edu-system-template'] = ``;
+Pages['edu-pollution-template'] = ``;
+
+app.renderJourneyFlow = function() {
+    const type = State.education.selectedJourney;
+    const flows = {
+        organic: [
+            { t: "Waste", d: "Food scraps & green waste collected", icon: "🍎" },
+            { t: "Segregation", d: "Separated from non-biodegradables", icon: "🔍" },
+            { t: "Anaerobic Digestion", d: "Processed in oxygen-free tanks", icon: "⚗️" },
+            { t: "Output", d: "Biogas + Organic Fertilizer", icon: "⚡" }
+        ],
+        plastic: [
+            { t: "Waste", d: "PET bottles & containers", icon: "🥤" },
+            { t: "Shredding", d: "Cleaned and cut into small flakes", icon: "✂️" },
+            { t: "Melting", d: "Formed into recycled pellets", icon: "🔥" },
+            { t: "Output", d: "New products or Synthetic Fuel", icon: "📦" }
+        ],
+        metal: [
+            { t: "Waste", d: "Steel & Aluminum scrap", icon: "🥫" },
+            { t: "Magnetic Sorting", d: "Automated separation", icon: "🧲" },
+            { t: "Smelting", d: "Melted at high temperatures", icon: "🌡️" },
+            { t: "Output", d: "Recycled Metal Ingots", icon: "🏗️" }
+        ],
+        'e-waste': [
+            { t: "Waste", d: "Old electronics & gadgets", icon: "📱" },
+            { t: "Dismantling", d: "Manual/Auto disassembly", icon: "🛠️" },
+            { t: "Refining", d: "Extracting Gold, Copper & Lithium", icon: "✨" },
+            { t: "Output", d: "Precious Metals Recovery", icon: "💰" }
+        ]
+    };
+
+    return `
+        <div class="journey-flow">
+            ${flows[type].map((s, i) => `
+                <div class="journey-step active" style="transition-delay: ${i * 0.1}s">
+                    <div class="step-icon-circle">${s.icon}</div>
+                    <div>
+                        <h4 style="margin-bottom: 4px;">${s.t}</h4>
+                        <p style="font-size: 0.875rem; color: var(--text-muted);">${s.d}</p>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+};
+
+app.updateJourney = function(type) {
+    State.education.selectedJourney = type;
+    document.getElementById('journey-card').innerHTML = this.renderJourneyFlow();
+    document.querySelectorAll('.journey-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.innerText.toLowerCase() === type);
+    });
+};
+
+app.renderCalcResults = function() {
+    const val = State.education.calcValue;
+    return `
+        <div class="calc-stat">
+            <span>⚡ Energy Potential</span>
+            <strong>${(val * 0.5).toFixed(1)} kWh</strong>
+        </div>
+        <div class="calc-stat">
+            <span>🌍 CO2 Impact</span>
+            <strong>${(val * 0.8).toFixed(1)} kg</strong>
+        </div>
+        <div class="calc-stat">
+            <span>🛡️ Landfill Saved</span>
+            <strong>${(val * 0.9).toFixed(1)} kg</strong>
+        </div>
+        <div style="height: 6px; background: var(--border); border-radius: 3px; margin-top: 10px; overflow: hidden;">
+            <div style="width: ${val}%; height: 100%; background: var(--primary); transition: width 0.3s ease;"></div>
+        </div>
+    `;
+};
+
+app.togglePollution = function(mode) {
+    State.education.pollutionMode = mode;
+    this.navigate('edu-pollution');
+};
+
+app.renderQuiz = function() {
+    const qIdx = State.education.quiz.current;
+    if (State.education.quiz.completed) {
+        const score = State.education.quiz.score;
+        let rank = "Beginner 🌿";
+        if (score === 3) rank = "Eco-Warrior 🛡️";
+        else if (score >= 1) rank = "Environmentally Aware 🌱";
+        
+        return `
+            <div style="text-align: center;">
+                <h2 style="font-size: 3rem; margin-bottom: 16px;">${score}/3</h2>
+                <p style="font-size: 1.25rem; font-weight: 600; margin-bottom: 24px;">${rank}</p>
+                <button class="btn btn-primary" onclick="app.resetQuiz()">Restart Quiz</button>
+            </div>
+        `;
+    }
+
+    const question = QuizData[qIdx];
+    return `
+        <div style="text-align: center; margin-bottom: 24px;">
+            <p style="color: var(--text-muted); font-size: 0.875rem;">Question ${qIdx + 1} of 3</p>
+            <h3 style="margin-top: 8px;">${question.q}</h3>
+        </div>
+        <div class="quiz-options">
+            ${question.options.map((opt, i) => `
+                <button class="quiz-option" onclick="app.handleQuizAnswer(${i})">${opt}</button>
+            `).join('')}
+        </div>
+    `;
+};
+
+app.handleQuizAnswer = function(idx) {
+    const qIdx = State.education.quiz.current;
+    const correct = QuizData[qIdx].a === idx;
+    const options = document.querySelectorAll('.quiz-option');
+    
+    options.forEach((opt, i) => {
+        opt.disabled = true;
+        if (i === QuizData[qIdx].a) opt.classList.add('correct');
+        else if (i === idx) opt.classList.add('wrong');
+    });
+
+    if (correct) State.education.quiz.score++;
+
+    setTimeout(() => {
+        if (State.education.quiz.current < QuizData.length - 1) {
+            State.education.quiz.current++;
+        } else {
+            State.education.quiz.completed = true;
+        }
+        document.getElementById('quiz-container').innerHTML = this.renderQuiz();
+    }, 1500);
+};
+
+app.resetQuiz = function() {
+    State.education.quiz = { current: 0, score: 0, completed: false };
+    document.getElementById('quiz-container').innerHTML = this.renderQuiz();
+};
+
+app.initFactRotator = function() {
+    let factIdx = 0;
+    if (this.factInterval) clearInterval(this.factInterval);
+    
+    this.factInterval = setInterval(() => {
+        factIdx = (factIdx + 1) % FactData.length;
+        const el = document.getElementById('rotating-fact');
+        if (el) {
+            el.style.opacity = 0;
+            setTimeout(() => {
+                el.innerText = FactData[factIdx];
+                el.style.opacity = 1;
+            }, 300);
+        }
+    }, 5000);
+};
 
 window.app = app;
 document.addEventListener('DOMContentLoaded', () => app.init());
