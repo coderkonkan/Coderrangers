@@ -1,5 +1,7 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const { Anthropic } = require('@anthropic-ai/sdk');
 const bodyParser = require('body-parser');
 const low = require('lowdb');
 const FileSync = require('lowdb/adapters/FileSync');
@@ -124,6 +126,35 @@ app.post('/api/simulation', (req, res) => {
     }).write();
     
     res.status(201).json(newSim);
+});
+
+// API: Claude Chat
+app.post('/api/chat', async (req, res) => {
+    try {
+        const { message } = req.body;
+        
+        if (!process.env.ANTHROPIC_API_KEY) {
+            return res.json({ reply: "System Alert: Anthropic API key is not configured in the backend `.env` file." });
+        }
+
+        const anthropic = new Anthropic({
+            apiKey: process.env.ANTHROPIC_API_KEY
+        });
+
+        const response = await anthropic.messages.create({
+            model: "claude-3-5-sonnet-20241022",
+            max_tokens: 1024,
+            system: "You are a helpful Eco-Assistant for the Waste2Value Intelligence System. Your goal is to educate users on waste management, sustainability, and provide insights based on the platform's goals of reducing landfill waste and generating energy. Keep answers concise, friendly, and relevant.",
+            messages: [
+                { role: "user", content: message }
+            ]
+        });
+
+        res.json({ reply: response.content[0].text });
+    } catch (error) {
+        console.error("Claude API Error:", error);
+        res.status(500).json({ reply: "Sorry, I am currently experiencing connection issues. Please try again later." });
+    }
 });
 
 app.get('/api/stats', (req, res) => {

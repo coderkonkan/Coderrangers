@@ -751,7 +751,7 @@ const app = {
         btn.onclick = () => overlay.style.display = 'flex';
         close.onclick = () => overlay.style.display = 'none';
 
-        const sendMessage = () => {
+        const sendMessage = async () => {
             const text = input.value.trim();
             if (!text) return;
             const msgDiv = document.createElement('div');
@@ -760,13 +760,27 @@ const app = {
             messages.appendChild(msgDiv);
             input.value = '';
             messages.scrollTop = messages.scrollHeight;
-            setTimeout(() => {
-                const botDiv = document.createElement('div');
-                botDiv.className = 'message bot';
-                botDiv.innerText = "Backend AI: This system reduces landfill waste by 90%. I'm connected to the live database!";
-                messages.appendChild(botDiv);
-                messages.scrollTop = messages.scrollHeight;
-            }, 1000);
+            
+            const botDiv = document.createElement('div');
+            botDiv.className = 'message bot';
+            botDiv.innerHTML = '<div class="loader" style="width:16px;height:16px;border-width:2px;display:inline-block;border-color:var(--text) transparent var(--text) transparent;"></div>';
+            messages.appendChild(botDiv);
+            messages.scrollTop = messages.scrollHeight;
+
+            try {
+                const res = await fetch(`${API_BASE}/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+                const data = await res.json();
+                botDiv.innerHTML = '';
+                botDiv.innerText = data.reply;
+            } catch (error) {
+                botDiv.innerHTML = '';
+                botDiv.innerText = "Error: Could not reach the assistant.";
+            }
+            messages.scrollTop = messages.scrollHeight;
         };
         send.onclick = sendMessage;
         input.onkeypress = (e) => { if (e.key === 'Enter') sendMessage(); };
