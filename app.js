@@ -52,7 +52,9 @@ const Translations = {
         language_updated: "Language updated to English",
         request_sent: "Request Sent",
         collected: "Collected",
-        processing: "Processing..."
+        processing: "Processing...",
+        profile: "Profile",
+        creators: "Creators"
     },
     hi: {
         home: "होम",
@@ -74,7 +76,9 @@ const Translations = {
         language_updated: "भाषा हिंदी में अपडेट की गई",
         request_sent: "अनुरोध भेजा गया",
         collected: "संग्रहित",
-        processing: "प्रसंस्करण..."
+        processing: "प्रसंस्करण...",
+        profile: "प्रोफ़ाइल",
+        creators: "निर्माता"
     },
     ta: {
         home: "முகப்பு",
@@ -96,7 +100,9 @@ const Translations = {
         language_updated: "மொழி தமிழுக்கு மாற்றப்பட்டது",
         request_sent: "கோரிக்கை அனுப்பப்பட்டது",
         collected: "சேகரிக்கப்பட்டது",
-        processing: "செயலாக்கம்..."
+        processing: "செயலாக்கம்...",
+        profile: "சுயவிவரம்",
+        creators: "உருவாக்கியவர்கள்"
     },
     kn: {
         home: "ಮನೆ",
@@ -118,7 +124,9 @@ const Translations = {
         language_updated: "ಭಾಷೆ ಕನ್ನಡಕ್ಕೆ ನವೀಕರಿಸಲಾಗಿದೆ",
         request_sent: "ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ",
         collected: "ಸಂಗ್ರಹಿಸಲಾಗಿದೆ",
-        processing: "ಸಂಸ್ಕರಿಸಲಾಗುತ್ತಿದೆ..."
+        processing: "ಸಂಸ್ಕರಿಸಲಾಗುತ್ತಿದೆ...",
+        profile: "ಪ್ರೊಫೈಲ್",
+        creators: "ರಚನೆಕಾರರು"
     }
 };
 
@@ -415,6 +423,49 @@ const Pages = {
                     ${app.renderQuiz()}
                 </div>
             </div>
+            </div>
+        </div>
+    `,
+    profile: () => `
+        <div class="page">
+            <h2 style="margin-bottom: 24px;">User Profile</h2>
+            <div class="card" style="max-width: 600px; margin: 0 auto; text-align: center;">
+                <div style="font-size: 4rem; margin-bottom: 16px;">👤</div>
+                <h3 style="margin-bottom: 8px;">Welcome, Eco-Warrior!</h3>
+                <p style="color: var(--text-muted); margin-bottom: 24px;">Thank you for contributing to a greener planet.</p>
+                
+                <div style="background: rgba(16, 185, 129, 0.1); padding: 24px; border-radius: 12px; margin-bottom: 24px; border: 2px solid var(--primary);">
+                    <p style="font-size: 1.25rem; font-weight: 600;">Total Tokens Earned</p>
+                    <p style="font-size: 3rem; font-weight: 700; color: var(--primary);">🪙 ${State.user ? State.user.tokens : 0}</p>
+                </div>
+                
+                <button class="btn btn-secondary" id="reset-session-btn" style="width: 100%;">Reset Session Tokens</button>
+            </div>
+        </div>
+    `,
+    creators: () => `
+        <div class="page">
+            <h2 style="margin-bottom: 32px; text-align: center;">Meet the Creators</h2>
+            <div class="stats-grid">
+                <div class="card" style="text-align: center; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div style="font-size: 4rem; margin-bottom: 16px;">👨‍💻</div>
+                        <h3 style="margin-bottom: 8px;">KONKAN SARKAR</h3>
+                        <p style="color: var(--primary); font-weight: 600; margin-bottom: 8px;">Kalyani Government Engineering College</p>
+                        <p style="color: var(--text-muted); margin-bottom: 16px;">2nd year EE, 2024-28 Batch</p>
+                    </div>
+                    <a href="https://www.linkedin.com/in/konkan-sarkar-125739256" target="_blank" class="btn btn-primary" style="text-decoration: none;">Connect on LinkedIn</a>
+                </div>
+                <div class="card" style="text-align: center; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div style="font-size: 4rem; margin-bottom: 16px;">👨‍💻</div>
+                        <h3 style="margin-bottom: 8px;">AANURAG HORE</h3>
+                        <p style="color: var(--primary); font-weight: 600; margin-bottom: 8px;">Kalyani Government Engineering College</p>
+                        <p style="color: var(--text-muted); margin-bottom: 16px;">2nd year EE, 2024-28 Batch</p>
+                    </div>
+                    <a href="https://www.linkedin.com/in/anuraag-hore-ee24032/?lipi=urn%3Ali%3Apage%3Ad_flagship3_profile_view_base_contact_details%3BFlw3TNEZSbyPzk6vHfFp2g%3D%3D" target="_blank" class="btn btn-primary" style="text-decoration: none;">Connect on LinkedIn</a>
+                </div>
+            </div>
         </div>
     `
 };
@@ -541,6 +592,27 @@ const app = {
             // Initialize mode
             if (!State.education.pollutionMode) State.education.pollutionMode = 'proper';
         }
+
+        if (page === 'profile') {
+            document.getElementById('reset-session-btn')?.addEventListener('click', async () => {
+                const btn = document.getElementById('reset-session-btn');
+                btn.disabled = true;
+                btn.innerHTML = `<div class="loader" style="width: 16px; height: 16px; border-width: 2px; display: inline-block;"></div> Resetting...`;
+                try {
+                    const res = await fetch(`${API_BASE}/user/reset`, { method: 'POST' });
+                    const data = await res.json();
+                    if (data.success) {
+                        State.user = data.user;
+                        this.navigate('profile');
+                        this.showToast("Session tokens reset to 0.");
+                    }
+                } catch (e) {
+                    this.showToast("Failed to reset tokens.");
+                } finally {
+                    if (btn) { btn.disabled = false; btn.innerText = 'Reset Session Tokens'; }
+                }
+            });
+        }
     },
 
     setLanguage(lang) {
@@ -560,6 +632,12 @@ const app = {
         document.getElementById('nav-analyze').innerText = Translations[lang].analyze;
         document.getElementById('nav-dashboard').innerText = Translations[lang].dashboard;
         document.getElementById('nav-roles').innerText = Translations[lang].management;
+        
+        const navProfile = document.getElementById('nav-profile');
+        if (navProfile) navProfile.innerText = Translations[lang].profile;
+        const navCreators = document.getElementById('nav-creators');
+        if (navCreators) navCreators.innerText = Translations[lang].creators;
+        
         document.getElementById('nav-edu').firstChild.textContent = Translations[lang].education + " ";
     },
 

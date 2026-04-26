@@ -157,6 +157,12 @@ app.post('/api/chat', async (req, res) => {
     }
 });
 
+// API: Reset User Tokens
+app.post('/api/user/reset', (req, res) => {
+    db.get('user').assign({ tokens: 0 }).write();
+    res.json({ success: true, user: db.get('user').value() });
+});
+
 app.get('/api/stats', (req, res) => {
     const stats = db.get('stats').value();
     const simulations = db.get('simulations').takeRight(10).value();
