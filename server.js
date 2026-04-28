@@ -2,12 +2,13 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const bcrypt = require('bcrypt');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const bodyParser = require('body-parser');
 const low = require('lowdb');
 const FileSync = require('lowdb/adapters/FileSync');
-const path = require('path');
-
 const app = express();
 const adapter = new FileSync('db.json');
 const db = low(adapter);
@@ -24,26 +25,58 @@ db.defaults({
     } 
 }).write();
 
+app.use(helmet());
 app.use(cors());
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname))); // Serve frontend files
 
+// Rate Limiting
+const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100, // limit each IP to 100 requests per windowMs
+    message: { error: "Too many requests, please try again later." }
+});
+
+const authLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000, // 1 hour
+    max: 20, // limit each IP to 20 login/signup requests per hour
+    message: { error: "Too many authentication attempts, please try again later." }
+});
+
+app.use('/api/', apiLimiter);
+app.use('/api/auth/', authLimiter);
+
 // API: Auth
-app.post('/api/auth/signup', (req, res) => {
+app.post('/api/auth/signup', async (req, res) => {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ error: "Username and password required" });
     const existing = db.get('users').find({ username }).value();
     if (existing) return res.status(400).json({ error: "Username already exists" });
-    const newUser = { id: Date.now(), username, password, tokens: 0 };
-    db.get('users').push(newUser).write();
-    res.status(201).json({ success: true, user: { username, tokens: 0 } });
+    
+    try {
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const newUser = { id: Date.now(), username, password: hashedPassword, tokens: 0 };
+        db.get('users').push(newUser).write();
+        res.status(201).json({ success: true, user: { username, tokens: 0 } });
+    } catch (error) {
+        res.status(500).json({ error: "Internal server error during signup" });
+    }
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
     const { username, password } = req.body;
-    const user = db.get('users').find({ username, password }).value();
+    if (!username || !password) return res.status(400).json({ error: "Username and password required" });
+    
+    const user = db.get('users').find({ username }).value();
     if (!user) return res.status(401).json({ error: "Invalid credentials" });
-    res.json({ success: true, user: { username: user.username, tokens: user.tokens } });
+    
+    try {
+        const match = await bcrypt.compare(password, user.password);
+        if (!match) return res.status(401).json({ error: "Invalid credentials" });
+        res.json({ success: true, user: { username: user.username, tokens: user.tokens } });
+    } catch (error) {
+        res.status(500).json({ error: "Internal server error during login" });
+    }
 });
 
 // API: Analysis
