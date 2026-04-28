@@ -483,11 +483,11 @@ const Pages = {
                     <input type="hidden" id="auth-mode" value="login">
                     <div style="margin-bottom: 16px;">
                         <label style="display: block; margin-bottom: 8px; color: var(--text-muted);">Username</label>
-                        <input type="text" id="auth-username" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: white;">
+                        <input type="text" id="auth-username" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); color: var(--text);">
                     </div>
                     <div style="margin-bottom: 24px;">
                         <label style="display: block; margin-bottom: 8px; color: var(--text-muted);">Password</label>
-                        <input type="password" id="auth-password" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: white;">
+                        <input type="password" id="auth-password" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); color: var(--text);">
                     </div>
                     <button type="submit" id="auth-submit-btn" class="btn btn-primary" style="width: 100%;">Log In</button>
                 </form>
